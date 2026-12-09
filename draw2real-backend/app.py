@@ -56,6 +56,12 @@ CATEGORIES = ["Characters", "Animals", "Weapons", "Objects"]
 # instead of going out to the public proxy and back in again.
 GPU_URL_OVERRIDE = os.environ.get("GPU_URL", "").strip()
 
+# 8001 on the laptop.  On RunPod it has to be something else: their own nginx
+# is already bound to 8001 inside the container (pid 88, started before
+# anything of ours), so uvicorn cannot have it and exits.  start.sh passes
+# APP_PORT=3000 there.
+APP_PORT = int(os.environ.get("APP_PORT", "8001"))
+
 # JWT secret persisted to disk, otherwise every restart logs everyone out
 SECRET_FILE = DATA / ".jwt_secret"
 if not SECRET_FILE.exists():
@@ -561,11 +567,11 @@ async def health(conn=Depends(db)):
 
 if __name__ == "__main__":
     print("=" * 56)
-    print("  Draw2Real app backend  ->  http://0.0.0.0:8001")
+    print(f"  Draw2Real app backend  ->  http://0.0.0.0:{APP_PORT}")
     print(f"  data:    {DATA}")
     print(f"  db:      {DB_PATH}")
     print(f"  storage: {STORAGE}")
     if GPU_URL_OVERRIDE:
         print(f"  gpu:     {GPU_URL_OVERRIDE}  (override)")
     print("=" * 56)
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    uvicorn.run(app, host="0.0.0.0", port=APP_PORT)
