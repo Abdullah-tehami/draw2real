@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+@theme {
+  --color-neon-green: #00ff88;
+  --color-neon-green-dim: #00cc6a;
+  --color-neon-orange: #ff6b2b;
+  --color-neon-orange-dim: #e55a1f;
+  --color-neon-teal: #00e5c3;
+  --color-neon-purple: #b44aff;
+  --color-surface: #0a0f0a;
+  --color-surface-card: #111a11;
+  --color-surface-hover: #1a2a1a;
+  --color-surface-border: #1e3a1e;
+  --color-surface-input: #080d08;
+  --color-text-primary: #e8f5e8;
+  --color-text-secondary: #8aab8a;
+  --color-text-muted: #5a7a5a;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Orbitron:wght@400;500;600;700;800;900&display=swap');
+
+body {
+  background-color: #050a05;
+  color: #e8f5e8;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #050a05; }
+::-webkit-scrollbar-thumb { background: #1e3a1e; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #2a5a2a; }
+
+.font-display { font-family: 'Orbitron', sans-serif; }
+
+/* Neon glow effects */
+.glow-green {
+  box-shadow: 0 0 20px rgba(0, 255, 136, 0.15), 0 0 60px rgba(0, 255, 136, 0.05);
+}
+.glow-orange {
+  box-shadow: 0 0 20px rgba(255, 107, 43, 0.15), 0 0 60px rgba(255, 107, 43, 0.05);
+}
+.glow-text-green {
+  text-shadow: 0 0 20px rgba(0, 255, 136, 0.4), 0 0 60px rgba(0, 255, 136, 0.15);
+}
+.glow-text-orange {
+  text-shadow: 0 0 20px rgba(255, 107, 43, 0.4), 0 0 60px rgba(255, 107, 43, 0.15);
+}
+
+/* Card hover */
+.model-card {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid transparent;
+}
+.model-card:hover {
+  border-color: rgba(0, 255, 136, 0.2);
+  transform: translateY(-6px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 0 0 30px rgba(0, 255, 136, 0.08);
+}
+
+/* Grid bg with scan lines */
+.grid-bg {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(0, 255, 136, 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 80%, rgba(255, 107, 43, 0.04) 0%, transparent 50%);
+}
+
+.scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 255, 136, 0.015) 2px,
+    rgba(0, 255, 136, 0.015) 4px
+  );
+}
+
+/* Gradient separator */
+.gradient-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.3), rgba(255, 107, 43, 0.3), transparent);
+}
+
+/* Filter chips */
+.filter-chip {
+  transition: all 0.2s ease;
+}
+.filter-chip:hover {
+  background: rgba(0, 255, 136, 0.08);
+  color: #b0f0b0;
+  border-color: rgba(0, 255, 136, 0.2);
+}
+.filter-chip.active {
+  background: linear-gradient(135deg, #00cc6a, #00aa55);
+  color: #050a05;
+  border-color: #00ff88;
+  font-weight: 600;
+}
+
+/* Page transition */
+.page-enter {
+  animation: fadeIn 0.3s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Neon button pulse */
+@keyframes neonPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(0, 255, 136, 0.3), 0 0 30px rgba(0, 255, 136, 0.1); }
+  50% { box-shadow: 0 0 20px rgba(0, 255, 136, 0.5), 0 0 50px rgba(0, 255, 136, 0.2); }
+}
+.neon-pulse {
+  animation: neonPulse 2s ease-in-out infinite;
+}
+
+/* Mountain-horizon background */
+.hero-bg {
+  background:
+    linear-gradient(180deg,
+      #050a05 0%,
+      #0a1a0a 30%,
+      #0d2a15 50%,
+      #1a3020 65%,
+      #ff6b2b10 80%,
+      #050a05 100%
+    );
+}

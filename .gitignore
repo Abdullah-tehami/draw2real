@@ -1,0 +1,27 @@
+# secrets - never commit
+.jwt_secret
+.env
+.env.*
+
+# database - contains real user accounts
+*.db
+*.sqlite
+*.sqlite3
+
+# generated models and uploads
+draw2real-backend/storage/
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# node
+node_modules/
+dist/
+
+# editor / os
+.vscode/
+.DS_Store
+Thumbs.db
