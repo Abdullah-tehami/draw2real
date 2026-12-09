@@ -1,11 +1,15 @@
 """
 Draw2Real — application backend.
 
-Auth, model library, file storage. No GPU, no heavy deps: this runs on the
-laptop and stays up. It is deliberately SEPARATE from the inference server
-(server.py), which lives on Kaggle/RunPod and only runs while generating.
+Auth, model library, file storage. No GPU, no heavy deps.
 
-    python app.py          ->  http://localhost:8001
+Runs in two places without changing the code:
+  * on the laptop  — data sits next to this file, exactly as before
+  * on the RunPod pod — set DRAW2REAL_DATA=/workspace/appdata and the
+    database, the library files and the JWT secret all live on the volume,
+    so they survive a pod stop, restart or migration.
+
+    python app.py          ->  http://0.0.0.0:8001
 """
 import os
 import sqlite3
@@ -25,10 +29,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 # ------------------------------------------------------------------
 # paths
+#
+# DATA is where everything that must survive lives.  Unset, it is the
+# folder holding this file, which is the laptop behaviour.  On the pod
+# start.sh sets DRAW2REAL_DATA=/workspace/appdata — the network volume —
+# because anything on container disk is wiped when the pod stops.
 # ------------------------------------------------------------------
 ROOT = Path(__file__).parent
-DB_PATH = ROOT / "draw2real.db"
-STORAGE = ROOT / "storage"
+DATA = Path(os.environ.get("DRAW2REAL_DATA", ROOT))
+DATA.mkdir(parents=True, exist_ok=True)
+
+DB_PATH = DATA / "draw2real.db"
+STORAGE = DATA / "storage"
 MODELS_D = STORAGE / "models"      # <uuid>.glb
 THUMBS_D = STORAGE / "thumbs"      # <uuid>.png
 SOURCE_D = STORAGE / "sources"     # <uuid>.png  (the reference image)
@@ -38,8 +50,14 @@ for d in (MODELS_D, THUMBS_D, SOURCE_D):
 
 CATEGORIES = ["Characters", "Animals", "Weapons", "Objects"]
 
+# When set, every import is fetched from this address instead of the one the
+# browser sends.  On the pod that is http://localhost:8000 — the inference
+# server is in the same container, so the GLB never leaves the machine
+# instead of going out to the public proxy and back in again.
+GPU_URL_OVERRIDE = os.environ.get("GPU_URL", "").strip()
+
 # JWT secret persisted to disk, otherwise every restart logs everyone out
-SECRET_FILE = ROOT / ".jwt_secret"
+SECRET_FILE = DATA / ".jwt_secret"
 if not SECRET_FILE.exists():
     SECRET_FILE.write_text(secrets.token_hex(32))
 JWT_SECRET = SECRET_FILE.read_text().strip()
@@ -404,7 +422,8 @@ async def import_model(
         category = "Objects"
 
     model_id = str(uuid.uuid4())
-    src = f"{gpu_url.rstrip('/')}/api/download/{job_id}"
+    base = GPU_URL_OVERRIDE or gpu_url
+    src = f"{base.rstrip('/')}/api/download/{job_id}"
 
     try:
         async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
@@ -421,16 +440,20 @@ async def import_model(
     glb_path = MODELS_D / f"{model_id}.glb"
     glb_path.write_bytes(blob)
 
-    thumb_path = None
+    thumb_name = None
     if thumbnail is not None:
-        thumb_path = THUMBS_D / f"{model_id}.png"
-        thumb_path.write_bytes(await thumbnail.read())
+        (THUMBS_D / f"{model_id}.png").write_bytes(await thumbnail.read())
+        thumb_name = f"{model_id}.png"
 
-    source_path = None
+    source_name = None
     if source_image is not None:
-        source_path = SOURCE_D / f"{model_id}.png"
-        source_path.write_bytes(await source_image.read())
+        (SOURCE_D / f"{model_id}.png").write_bytes(await source_image.read())
+        source_name = f"{model_id}.png"
 
+    # Store FILENAMES, not absolute paths.  An absolute path is only true on
+    # the machine that wrote it, so a database copied from the laptop to the
+    # pod would carry dead D:\ paths.  Every reader rebuilds the path from
+    # MODELS_D / THUMBS_D / SOURCE_D instead.
     conn.execute(
         """INSERT INTO models
            (id, user_id, name, description, category, mode, prompt,
@@ -438,8 +461,7 @@ async def import_model(
             faces, verts, texture_size, file_size, created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (model_id, user["id"], name.strip(), description.strip(), category, mode, prompt,
-         str(glb_path), str(thumb_path) if thumb_path else None,
-         str(source_path) if source_path else None,
+         f"{model_id}.glb", thumb_name, source_name,
          faces, verts, texture_size, len(blob), now()),
     )
     conn.commit()
@@ -481,9 +503,12 @@ async def delete_model(model_id: str, conn=Depends(db), user=Depends(current_use
     if row["user_id"] != user["id"]:
         raise HTTPException(403, "You can only delete your own models")
 
-    for key in ("glb_path", "thumb_path", "source_path"):
-        if row[key]:
-            Path(row[key]).unlink(missing_ok=True)
+    # Rebuild each path from the folder and the id rather than trusting what
+    # is in the row.  Rows written before this change hold an absolute path
+    # from whichever machine created them, and unlinking that on a different
+    # machine silently does nothing — leaving the file behind forever.
+    for folder, ext in ((MODELS_D, ".glb"), (THUMBS_D, ".png"), (SOURCE_D, ".png")):
+        (folder / f"{model_id}{ext}").unlink(missing_ok=True)
 
     conn.execute("DELETE FROM models WHERE id = ?", (model_id,))
     conn.commit()
@@ -525,6 +550,8 @@ async def health(conn=Depends(db)):
     return {
         "status": "ok",
         "database": str(DB_PATH),
+        "data_dir": str(DATA),
+        "gpu_url_override": GPU_URL_OVERRIDE or None,
         "users": users,
         "models": models,
         "storage_mb": round(size / 1e6, 1),
@@ -534,8 +561,11 @@ async def health(conn=Depends(db)):
 
 if __name__ == "__main__":
     print("=" * 56)
-    print("  Draw2Real app backend  ->  http://localhost:8001")
+    print("  Draw2Real app backend  ->  http://0.0.0.0:8001")
+    print(f"  data:    {DATA}")
     print(f"  db:      {DB_PATH}")
     print(f"  storage: {STORAGE}")
+    if GPU_URL_OVERRIDE:
+        print(f"  gpu:     {GPU_URL_OVERRIDE}  (override)")
     print("=" * 56)
     uvicorn.run(app, host="0.0.0.0", port=8001)
